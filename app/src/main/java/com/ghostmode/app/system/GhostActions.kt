@@ -1,6 +1,7 @@
 package com.ghostmode.app.system
 
 import android.content.Context
+import com.ghostmode.app.data.CommandLogEntry
 import com.ghostmode.app.data.GhostStateRepository
 import com.ghostmode.app.data.RestartHint
 import com.ghostmode.app.domain.GhostModeController
@@ -87,6 +88,15 @@ class GhostActions(
             outcome = controller.turnOff()
         }
         // Only our own switch-off is taken back; if someone else turned the mode off meanwhile, leave it.
+        state.appendLog(
+            CommandLogEntry(
+                timestampMs = System.currentTimeMillis(),
+                command = "emergency call dialled",
+                stdout = "Ghost Mode ${if (state.isOn.value) "still on" else "off"} ${System.currentTimeMillis() - now} ms after the call was reported",
+                stderr = "",
+                exitCode = if (state.isOn.value) 1 else 0
+            )
+        )
         if (!state.isOn.value && outcome !is TurnOutcome.Failure) {
             TimerManager.cancel(context)
             val resumeAt = now + EMERGENCY_CALL_GRACE_MS + state.emergencyResumeMinutes.value * MILLIS_PER_MINUTE
