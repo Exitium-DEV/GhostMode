@@ -84,9 +84,12 @@
         <receiver
             android:name=".emergency.EmergencyCallReceiver"
             android:exported="false">
+            <!-- Top priority: the broadcast is ordered and the call is already being placed. -->
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.NEW_OUTGOING_CALL" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.PHONE_STATE" />
-                <action android:name="android.intent.action.NEW_OUTGOING_CALL" />
             </intent-filter>
         </receiver>
 

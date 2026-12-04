@@ -9,46 +9,40 @@ import android.util.Log
 import com.ghostmode.app.appGraph
 
 /**
- * Switches Ghost Mode off while an emergency call is made and brings it back a while after the
- * call, so the emergency services can call back. Also receives the alarm that ends the pause.
+ * Switches Ghost Mode off the moment an emergency number is dialled and brings it back a while
+ * after the call, so the emergency services can call back. Also receives the alarm that ends the
+ * pause. Telecom places an emergency call first and only then sends `NEW_OUTGOING_CALL`, so this is
+ * the earliest moment an ordinary app is told; the receiver has top priority to run first.
  */
 class EmergencyCallReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val graph = context.appGraph
         val appContext = context.applicationContext
-        val now = System.currentTimeMillis()
         val action = intent.action
-        val event: EmergencyEvent? = when (action) {
-            ACTION_RESUME -> null
+        val detector = graph.emergencyDetector
+        val task: (suspend com.ghostmode.app.system.GhostActions.() -> Unit)? = when (action) {
+            ACTION_RESUME -> { { resumeAfterEmergency() } }
             Intent.ACTION_NEW_OUTGOING_CALL ->
-                graph.emergencyDetector.onOutgoingBroadcast(
-                    number = intent.getStringExtra(Intent.EXTRA_PHONE_NUMBER),
-                    nowMs = now,
-                    isEmergencyNumber = { number -> isEmergencyNumber(appContext, number) }
-                )
-            TelephonyManager.ACTION_PHONE_STATE_CHANGED ->
-                graph.emergencyDetector.onPhoneState(
-                    state = when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
-                        TelephonyManager.EXTRA_STATE_RINGING -> PhoneCallState.RINGING
-                        TelephonyManager.EXTRA_STATE_OFFHOOK -> PhoneCallState.OFFHOOK
-                        else -> PhoneCallState.IDLE
-                    },
-                    nowMs = now
-                )
-            else -> return
+                if (graph.state.emergencyEnabled.value &&
+                    detector.isEmergencyDial(intent.getStringExtra(Intent.EXTRA_PHONE_NUMBER)) { isEmergencyNumber(appContext, it) }
+                ) { { pauseForEmergency() } } else null
+            TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
+                val state = when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
+                    TelephonyManager.EXTRA_STATE_RINGING -> PhoneCallState.RINGING
+                    TelephonyManager.EXTRA_STATE_OFFHOOK -> PhoneCallState.OFFHOOK
+                    else -> PhoneCallState.IDLE
+                }
+                if (detector.callEnded(state) && graph.state.emergencyPaused) { { emergencyCallEnded() } } else null
+            }
+            else -> null
         }
-        if (action != ACTION_RESUME && event == null) return
-        if (action != ACTION_RESUME && !graph.state.emergencyEnabled.value) return
+        if (task == null) return
 
         val pendingResult = goAsync()
         graph.actions.launch {
             try {
-                when {
-                    action == ACTION_RESUME -> resumeAfterEmergency()
-                    event == EmergencyEvent.DIALLED -> pauseForEmergency()
-                    event == EmergencyEvent.CALL_ENDED -> emergencyCallEnded()
-                }
+                task()
             } catch (error: Exception) {
                 Log.e(TAG, "Handling $action failed", error)
             } finally {
@@ -63,6 +57,7 @@ class EmergencyCallReceiver : BroadcastReceiver() {
 
         fun isEmergencyNumber(context: Context, number: String): Boolean {
             val telephony = context.getSystemService(TelephonyManager::class.java)
+            // The very test Telecom applies to the number it is about to dial (needs no permission).
             val system = try {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                     telephony?.isEmergencyNumber(number)
@@ -73,7 +68,7 @@ class EmergencyCallReceiver : BroadcastReceiver() {
             } catch (_: RuntimeException) {
                 null
             }
-            return system ?: (PhoneNumberUtils.normalizeNumber(number) in EmergencyCallDetector.FALLBACK_NUMBERS)
+            return system ?: (number in EmergencyCallDetector.FALLBACK_NUMBERS)
         }
     }
 }

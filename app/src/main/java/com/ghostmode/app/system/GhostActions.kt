@@ -78,8 +78,16 @@ class GhostActions(
         if (!state.isOn.value || state.emergencyPaused) return null
         val now = System.currentTimeMillis()
         val timerAt = state.timerFireAtMs.value
-        val outcome = controller.turnOff()
-        if (!state.isOn.value) {
+        // A switch that is already running (the user's, a schedule's) must not make the call wait
+        // long: ask again every fraction of a second until the mode is really off.
+        var outcome = controller.turnOff()
+        val giveUpAt = now + EMERGENCY_OFF_PATIENCE_MS
+        while (state.isOn.value && outcome is TurnOutcome.Failure && System.currentTimeMillis() < giveUpAt) {
+            kotlinx.coroutines.delay(EMERGENCY_OFF_RETRY_MS)
+            outcome = controller.turnOff()
+        }
+        // Only our own switch-off is taken back; if someone else turned the mode off meanwhile, leave it.
+        if (!state.isOn.value && outcome !is TurnOutcome.Failure) {
             TimerManager.cancel(context)
             val resumeAt = now + EMERGENCY_CALL_GRACE_MS + state.emergencyResumeMinutes.value * MILLIS_PER_MINUTE
             state.setEmergencyPause(resumeAt, restoreTimerAtMs = timerAt)
@@ -163,5 +171,7 @@ class GhostActions(
         const val MILLIS_PER_MINUTE = 60_000L
         const val EMERGENCY_CALL_GRACE_MS = 30 * MILLIS_PER_MINUTE
         const val EMERGENCY_RETRY_MS = 60_000L
+        const val EMERGENCY_OFF_RETRY_MS = 200L
+        const val EMERGENCY_OFF_PATIENCE_MS = 30_000L
     }
 }

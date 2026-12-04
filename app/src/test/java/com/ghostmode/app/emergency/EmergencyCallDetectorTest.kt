@@ -1,60 +1,47 @@
 package com.ghostmode.app.emergency
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EmergencyCallDetectorTest {
 
     private val isEmergency: (String) -> Boolean = { it == "112" || it == "999" }
+    private val detector = EmergencyCallDetector()
 
     @Test
-    fun emergencyNumberInTheBroadcastIsDetected() {
-        val detector = EmergencyCallDetector()
-        assertEquals(EmergencyEvent.DIALLED, detector.onOutgoingBroadcast("112", 0, isEmergency))
+    fun emergencyNumberIsDetected() {
+        assertTrue(detector.isEmergencyDial("999", isEmergency))
+        assertTrue(detector.isEmergencyDial("112", isEmergency))
     }
 
     @Test
-    fun ordinaryCallIsNotTakenForEmergency() {
-        val detector = EmergencyCallDetector()
-        assertNull(detector.onOutgoingBroadcast("+441234567890", 1_000, isEmergency))
-        assertNull(detector.onPhoneState(PhoneCallState.OFFHOOK, 1_500))
+    fun formattingAroundTheNumberDoesNotHideIt() {
+        assertTrue(detector.isEmergencyDial(" 9 9-9 ", isEmergency))
     }
 
     @Test
-    fun callWithoutOutgoingBroadcastIsTakenForEmergency() {
-        val detector = EmergencyCallDetector()
-        assertNull(detector.onPhoneState(PhoneCallState.IDLE, 0))
-        assertEquals(EmergencyEvent.DIALLED, detector.onPhoneState(PhoneCallState.OFFHOOK, 5_000))
+    fun ordinaryAndLookAlikeNumbersAreNeverEmergencies() {
+        listOf("+441234567890", "9990", "0999", "+44999", "1129", "", "  ", null).forEach {
+            assertFalse("$it", detector.isEmergencyDial(it, isEmergency))
+        }
     }
 
     @Test
-    fun answeredIncomingCallIsNotAnEmergency() {
-        val detector = EmergencyCallDetector()
-        detector.onPhoneState(PhoneCallState.RINGING, 0)
-        assertNull(detector.onPhoneState(PhoneCallState.OFFHOOK, 3_000))
-        assertEquals(EmergencyEvent.CALL_ENDED, detector.onPhoneState(PhoneCallState.IDLE, 60_000))
+    fun callStatesAloneNeverSignalAnEmergency() {
+        // No outgoing number means no emergency, whatever the phone state does.
+        assertFalse(detector.callEnded(PhoneCallState.OFFHOOK))
+        assertFalse(detector.isEmergencyDial(null, isEmergency))
     }
 
     @Test
-    fun staleOrdinaryBroadcastDoesNotHideALaterEmergencyCall() {
-        val detector = EmergencyCallDetector()
-        detector.onOutgoingBroadcast("0123", 0, isEmergency)
-        assertEquals(EmergencyEvent.DIALLED, detector.onPhoneState(PhoneCallState.OFFHOOK, 60_000))
-    }
-
-    @Test
-    fun callEndsReportedOnceAndRepeatedStatesAreIgnored() {
-        val detector = EmergencyCallDetector()
-        detector.onPhoneState(PhoneCallState.OFFHOOK, 0)
-        assertNull(detector.onPhoneState(PhoneCallState.OFFHOOK, 1))
-        assertEquals(EmergencyEvent.CALL_ENDED, detector.onPhoneState(PhoneCallState.IDLE, 2))
-        assertNull(detector.onPhoneState(PhoneCallState.IDLE, 3))
-    }
-
-    @Test
-    fun blankNumberIsIgnored() {
-        assertNull(EmergencyCallDetector().onOutgoingBroadcast(" ", 0, isEmergency))
-        assertNull(EmergencyCallDetector().onOutgoingBroadcast(null, 0, isEmergency))
+    fun endOfCallIsReportedOnceAfterRingingOrInCall() {
+        assertFalse(detector.callEnded(PhoneCallState.IDLE))
+        assertFalse(detector.callEnded(PhoneCallState.OFFHOOK))
+        assertFalse(detector.callEnded(PhoneCallState.OFFHOOK))
+        assertTrue(detector.callEnded(PhoneCallState.IDLE))
+        assertFalse(detector.callEnded(PhoneCallState.IDLE))
+        assertFalse(detector.callEnded(PhoneCallState.RINGING))
+        assertTrue(detector.callEnded(PhoneCallState.IDLE))
     }
 }
