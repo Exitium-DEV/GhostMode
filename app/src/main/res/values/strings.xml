@@ -345,4 +345,13 @@
         <item quantity="one">%d window</item>
         <item quantity="other">%d windows</item>
     </plurals>
+    <string name="settings_section_emergency">Emergency calls</string>
+    <string name="settings_emergency">Emergency calls always connect</string>
+    <string name="settings_emergency_summary">When an emergency number is dialled, Ghost Mode switches off so the call connects, then comes back after the call.</string>
+    <string name="settings_emergency_permission">Needs the Phone permission to see the call. Tap to allow.</string>
+    <string name="settings_emergency_resume">Turn back on after the call</string>
+    <string name="emergency_off_title">Turn off emergency call handling?</string>
+    <string name="emergency_off_text">Ghost Mode may stop an emergency call from connecting, and the emergency services will not be able to call you back. Keep this on unless you are sure you do not need it.</string>
+    <string name="emergency_off_confirm">Turn off</string>
+    <string name="emergency_off_keep">Keep on</string>
 </resources>

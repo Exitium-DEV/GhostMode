@@ -55,6 +55,11 @@ class GhostStateRepository(
     private val dynamicColorFlow = MutableStateFlow(store.getBoolean(KEY_DYNAMIC_COLOR, false))
     private val timerFireAtFlow = MutableStateFlow(store.getLong(KEY_TIMER_FIRE_AT, NONE))
     private val updateCheckEnabledFlow = MutableStateFlow(store.getBoolean(KEY_UPDATE_CHECK_ENABLED, false))
+    private val emergencyEnabledFlow = MutableStateFlow(store.getBoolean(KEY_EMERGENCY_ENABLED, true))
+    private val emergencyResumeMinutesFlow = MutableStateFlow(
+        store.getInt(KEY_EMERGENCY_RESUME_MINUTES, DEFAULT_EMERGENCY_RESUME_MINUTES).coerceAtLeast(1)
+    )
+    private val emergencyResumeAtFlow = MutableStateFlow(store.getLong(KEY_EMERGENCY_RESUME_AT, NONE))
     private val appliedSnapshotFlow = MutableStateFlow(AppliedSnapshot.fromJson(store.getString(KEY_APPLIED_SNAPSHOT)))
     private val sessionsFlow = MutableStateFlow(loadSessions())
     private val logEntriesFlow = MutableStateFlow<List<CommandLogEntry>>(emptyList())
@@ -85,6 +90,16 @@ class GhostStateRepository(
     val dynamicColor: StateFlow<Boolean> = dynamicColorFlow.asStateFlow()
     val timerFireAtMs: StateFlow<Long> = timerFireAtFlow.asStateFlow()
     val updateCheckEnabled: StateFlow<Boolean> = updateCheckEnabledFlow.asStateFlow()
+
+    /** Whether an emergency call switches the mode off so the call connects (on by default). */
+    val emergencyEnabled: StateFlow<Boolean> = emergencyEnabledFlow.asStateFlow()
+
+    /** How long after the emergency call the mode comes back on, in minutes. */
+    val emergencyResumeMinutes: StateFlow<Int> = emergencyResumeMinutesFlow.asStateFlow()
+
+    /** When the mode comes back after an emergency call, or [NONE] if no emergency pause is running. */
+    val emergencyResumeAtMs: StateFlow<Long> = emergencyResumeAtFlow.asStateFlow()
+    val emergencyPaused: Boolean get() = emergencyResumeAtFlow.value != NONE
 
     /** Whether Samsung's IMS service may be unbound instead of asking for a restart (#7). */
     val imsUnbindPolicy: StateFlow<ImsUnbindPolicy> = imsUnbindPolicyFlow.asStateFlow()
@@ -282,6 +297,39 @@ class GhostStateRepository(
 
     fun clearTimer() = setTimerFireAtMs(NONE)
 
+    fun setEmergencyEnabled(enabled: Boolean) {
+        emergencyEnabledFlow.value = enabled
+        store.edit { putBoolean(KEY_EMERGENCY_ENABLED, enabled) }
+    }
+
+    fun setEmergencyResumeMinutes(minutes: Int) {
+        val value = minutes.coerceAtLeast(1)
+        emergencyResumeMinutesFlow.value = value
+        store.edit { putInt(KEY_EMERGENCY_RESUME_MINUTES, value) }
+    }
+
+    /**
+     * Starts or moves the emergency pause: the mode is off and comes back at [resumeAtMs]. The auto
+     * turn-off timer that was running ([restoreTimerAtMs]) is kept to be re-armed on resume.
+     */
+    fun setEmergencyPause(resumeAtMs: Long, restoreTimerAtMs: Long? = null) {
+        emergencyResumeAtFlow.value = resumeAtMs
+        store.edit {
+            putLong(KEY_EMERGENCY_RESUME_AT, resumeAtMs)
+            if (restoreTimerAtMs != null) putLong(KEY_EMERGENCY_RESTORE_TIMER_AT, restoreTimerAtMs)
+        }
+    }
+
+    fun emergencyRestoreTimerAtMs(): Long = store.getLong(KEY_EMERGENCY_RESTORE_TIMER_AT, NONE)
+
+    fun clearEmergencyPause() {
+        emergencyResumeAtFlow.value = NONE
+        store.edit {
+            remove(KEY_EMERGENCY_RESUME_AT)
+            remove(KEY_EMERGENCY_RESTORE_TIMER_AT)
+        }
+    }
+
     // --- Command log (in memory only) -------------------------------------------------------
 
     fun appendLog(entry: CommandLogEntry) {
@@ -376,6 +424,11 @@ class GhostStateRepository(
         private const val KEY_RESTART_HINT = "restart_hint"
         private const val KEY_RESTART_HINT_BOOT = "restart_hint_boot"
         private const val KEY_TIMER_FIRE_AT = "timer_fire_at"
+        private const val KEY_EMERGENCY_ENABLED = "emergency_enabled"
+        private const val KEY_EMERGENCY_RESUME_MINUTES = "emergency_resume_minutes"
+        private const val KEY_EMERGENCY_RESUME_AT = "emergency_resume_at"
+        private const val KEY_EMERGENCY_RESTORE_TIMER_AT = "emergency_restore_timer_at"
+        const val DEFAULT_EMERGENCY_RESUME_MINUTES = 120
         private const val KEY_UPDATE_CHECK_ENABLED = "update_check_enabled"
         private const val KEY_APPLIED_SNAPSHOT = "applied_snapshot"
 

@@ -67,6 +67,7 @@ private enum class Sheet { SIM }
 /** Callbacks that need the Activity (permissions, file pickers, external links). */
 data class AppHost(
     val onNotificationToggle: (Boolean) -> Unit,
+    val onEmergencyPermission: () -> Unit,
     val onAddTile: () -> Unit,
     val onOpenUrl: (String) -> Unit,
     val onImport: () -> Unit,
@@ -196,6 +197,7 @@ private fun MainTabs(
                     vm = vm,
                     contentPadding = padding,
                     onNotificationToggle = host.onNotificationToggle,
+                    onEmergencyPermission = host.onEmergencyPermission,
                     onEditSchedule = { onOpen(Page.SCHEDULE) },
                     onAddTile = host.onAddTile,
                     onOpenDiagnostics = { onOpen(Page.DIAGNOSTICS) },

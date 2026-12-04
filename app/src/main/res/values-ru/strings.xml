@@ -342,4 +342,13 @@
         <item quantity="many">%d окон</item>
         <item quantity="other">%d окна</item>
     </plurals>
+    <string name="settings_section_emergency">Экстренные вызовы</string>
+    <string name="settings_emergency">Экстренные вызовы всегда проходят</string>
+    <string name="settings_emergency_summary">При наборе экстренного номера Ghost Mode выключается, чтобы вызов прошёл, и включается снова после звонка.</string>
+    <string name="settings_emergency_permission">Нужно разрешение «Телефон», чтобы видеть звонок. Нажмите, чтобы разрешить.</string>
+    <string name="settings_emergency_resume">Включить снова после звонка</string>
+    <string name="emergency_off_title">Отключить обработку экстренных вызовов?</string>
+    <string name="emergency_off_text">Ghost Mode может помешать экстренному вызову пройти, а экстренные службы не смогут вам перезвонить. Оставьте включённым, если не уверены, что это не нужно.</string>
+    <string name="emergency_off_confirm">Отключить</string>
+    <string name="emergency_off_keep">Оставить</string>
 </resources>

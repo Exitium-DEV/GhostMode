@@ -79,6 +79,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val schedules = state.schedules
     val automationEnabled = state.automationEnabled
     val notificationEnabled = state.notificationEnabled
+    val emergencyEnabled = state.emergencyEnabled
+    val emergencyResumeMinutes = state.emergencyResumeMinutes
     val themeMode = state.themeMode
     val dynamicColor = state.dynamicColor
     val updateCheckEnabled = state.updateCheckEnabled
@@ -237,6 +239,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAutomationEnabled(enabled: Boolean) = state.setAutomationEnabled(enabled)
 
     fun setNotificationEnabled(enabled: Boolean) = state.setNotificationEnabled(enabled)
+
+    fun setEmergencyEnabled(enabled: Boolean) = state.setEmergencyEnabled(enabled)
+
+    fun setEmergencyResumeMinutes(minutes: Int) = state.setEmergencyResumeMinutes(minutes)
 
     fun setThemeMode(mode: ThemeMode) {
         state.setThemeMode(mode)

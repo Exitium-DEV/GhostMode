@@ -9,6 +9,7 @@ import com.ghostmode.app.data.GhostStateRepository
 import com.ghostmode.app.data.PresetRepository
 import com.ghostmode.app.data.SharedPreferencesStore
 import com.ghostmode.app.domain.GhostModeController
+import com.ghostmode.app.emergency.EmergencyCallDetector
 import com.ghostmode.app.shell.AutoShellExecutor
 import com.ghostmode.app.shell.RootShellExecutor
 import com.ghostmode.app.shell.ShizukuManager
@@ -53,6 +54,8 @@ class AppGraph(context: Context) {
     val actions = GhostActions(appContext, controller, state, scope)
 
     val updates = UpdateManager(scope)
+
+    val emergencyDetector = EmergencyCallDetector()
 
     /** Slots whose SIM is ready; `getSimState(slot)` needs no permission. */
     private fun readActiveSlots(): Set<Int>? {

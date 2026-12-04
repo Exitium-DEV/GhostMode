@@ -26,6 +26,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                     controller.checkRebootWhileUnbound()
                     if (controller.needsReapply()) reapply()
                 }
+                restoreEmergencyPause()
                 applySchedule(boundaryMs, context = appContext)
             } catch (error: Exception) {
                 Log.e(TAG, "Handling $action failed", error)
@@ -54,7 +55,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                 ScheduleWindow.BoundaryAction.TURN_OFF -> turnOff()
                 ScheduleWindow.BoundaryAction.NONE -> Unit
             }
-        } else if (!isOn && ScheduleWindow.isActive(System.currentTimeMillis(), entries)) {
+        } else if (!isOn && !state.emergencyPaused && ScheduleWindow.isActive(System.currentTimeMillis(), entries)) {
             turnOn()
         }
     }

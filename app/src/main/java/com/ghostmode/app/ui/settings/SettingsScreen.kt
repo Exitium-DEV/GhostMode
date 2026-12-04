@@ -68,6 +68,7 @@ import com.ghostmode.app.ui.components.SettingsRow
 import com.ghostmode.app.ui.components.SwitchRow
 import com.ghostmode.app.ui.components.rememberCopyToClipboard
 import com.ghostmode.app.automation.AutomationReceiver
+import com.ghostmode.app.emergency.EMERGENCY_PERMISSIONS
 import com.ghostmode.app.ui.home.requestIgnoreBatteryOptimizations
 import com.ghostmode.app.ui.home.startActivitySafely
 
@@ -76,6 +77,7 @@ fun SettingsScreen(
     vm: MainViewModel,
     contentPadding: PaddingValues,
     onNotificationToggle: (Boolean) -> Unit,
+    onEmergencyPermission: () -> Unit,
     onEditSchedule: () -> Unit,
     onAddTile: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -86,6 +88,11 @@ fun SettingsScreen(
     val context = LocalContext.current
     val notificationEnabled by vm.notificationEnabled.collectAsStateWithLifecycle()
     val schedules by vm.schedules.collectAsStateWithLifecycle()
+    val emergencyEnabled by vm.emergencyEnabled.collectAsStateWithLifecycle()
+    val emergencyResumeMinutes by vm.emergencyResumeMinutes.collectAsStateWithLifecycle()
+    val emergencyPermitted = EMERGENCY_PERMISSIONS.all {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
     val automationEnabled by vm.automationEnabled.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val dynamicColor by vm.dynamicColor.collectAsStateWithLifecycle()
@@ -145,6 +152,42 @@ fun SettingsScreen(
                 summary = stringResource(if (systemStatus.isBatteryExempt) R.string.value_unrestricted else R.string.settings_battery_restricted),
                 onClick = { context.requestIgnoreBatteryOptimizations() }
             )
+        }
+
+        SectionHeader(stringResource(R.string.settings_section_emergency))
+        SettingsGroup {
+            SwitchRow(
+                icon = Icons.Outlined.Bolt,
+                title = stringResource(R.string.settings_emergency),
+                summary = stringResource(R.string.settings_emergency_summary),
+                checked = emergencyEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled) {
+                        vm.setEmergencyEnabled(true)
+                        onEmergencyPermission()
+                    } else {
+                        dialog = DIALOG_EMERGENCY_OFF
+                    }
+                }
+            )
+            if (emergencyEnabled) {
+                if (!emergencyPermitted) {
+                    Divider()
+                    SettingsRow(
+                        icon = Icons.Outlined.Info,
+                        title = stringResource(R.string.settings_emergency_permission),
+                        summary = null,
+                        onClick = onEmergencyPermission
+                    )
+                }
+                Divider()
+                SettingsRow(
+                    icon = Icons.Outlined.Schedule,
+                    title = stringResource(R.string.settings_emergency_resume),
+                    summary = Format.duration(context, emergencyResumeMinutes * 60_000L),
+                    onClick = { dialog = DIALOG_EMERGENCY_RESUME }
+                )
+            }
         }
 
         SectionHeader(stringResource(R.string.settings_section_automation))
@@ -274,6 +317,31 @@ fun SettingsScreen(
     }
 
     when (dialog) {
+        DIALOG_EMERGENCY_OFF -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.emergency_off_title)) },
+            text = { Text(stringResource(R.string.emergency_off_text), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.setEmergencyEnabled(false)
+                    dialog = null
+                }) { Text(stringResource(R.string.emergency_off_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.emergency_off_keep)) } }
+        )
+        DIALOG_EMERGENCY_RESUME -> ChoiceDialog(
+            title = stringResource(R.string.settings_emergency_resume),
+            options = EMERGENCY_RESUME_CHOICES.let { choices ->
+                (if (emergencyResumeMinutes in choices) choices else (choices + emergencyResumeMinutes).sorted())
+                    .map { it to Format.duration(context, it * 60_000L) }
+            },
+            selected = emergencyResumeMinutes,
+            onSelect = {
+                vm.setEmergencyResumeMinutes(it)
+                dialog = null
+            },
+            onDismiss = { dialog = null }
+        )
         DIALOG_THEME -> ChoiceDialog(
             title = stringResource(R.string.settings_theme),
             options = ThemeMode.entries.map { it to stringResource(themeLabel(it)) },
@@ -376,3 +444,6 @@ private fun languageLabel(tag: String): Int = when (tag) {
 
 private const val DIALOG_THEME = "theme"
 private const val DIALOG_LANGUAGE = "language"
+private const val DIALOG_EMERGENCY_OFF = "emergency_off"
+private const val DIALOG_EMERGENCY_RESUME = "emergency_resume"
+private val EMERGENCY_RESUME_CHOICES = listOf(30, 60, 120, 240, 480, 1440)

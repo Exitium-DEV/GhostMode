@@ -340,4 +340,13 @@
         <item quantity="many">%d intervalos</item>
         <item quantity="other">%d intervalos</item>
     </plurals>
+    <string name="settings_section_emergency">Chamadas de emergência</string>
+    <string name="settings_emergency">Chamadas de emergência sempre completam</string>
+    <string name="settings_emergency_summary">Ao discar um número de emergência, o Ghost Mode desliga para a chamada completar e volta depois da chamada.</string>
+    <string name="settings_emergency_permission">Precisa da permissão Telefone para ver a chamada. Toque para permitir.</string>
+    <string name="settings_emergency_resume">Ligar de novo depois da chamada</string>
+    <string name="emergency_off_title">Desativar o tratamento de chamadas de emergência?</string>
+    <string name="emergency_off_text">O Ghost Mode pode impedir que uma chamada de emergência complete, e os serviços de emergência não poderão ligar de volta. Deixe ativado, a menos que tenha certeza de que não precisa.</string>
+    <string name="emergency_off_confirm">Desativar</string>
+    <string name="emergency_off_keep">Manter ativado</string>
 </resources>

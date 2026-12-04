@@ -336,4 +336,13 @@
     <plurals name="schedule_windows">
         <item quantity="other">%d 个时段</item>
     </plurals>
+    <string name="settings_section_emergency">紧急呼叫</string>
+    <string name="settings_emergency">紧急呼叫始终接通</string>
+    <string name="settings_emergency_summary">拨打紧急号码时，Ghost Mode 会关闭以便呼叫接通，通话结束后再重新开启。</string>
+    <string name="settings_emergency_permission">需要“电话”权限才能检测通话。点按以允许。</string>
+    <string name="settings_emergency_resume">通话结束后重新开启</string>
+    <string name="emergency_off_title">关闭紧急呼叫处理？</string>
+    <string name="emergency_off_text">Ghost Mode 可能导致紧急呼叫无法接通，紧急服务也无法回拨给您。除非确定不需要，否则请保持开启。</string>
+    <string name="emergency_off_confirm">关闭</string>
+    <string name="emergency_off_keep">保持开启</string>
 </resources>

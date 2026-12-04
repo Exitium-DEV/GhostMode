@@ -24,6 +24,28 @@ class GhostStateRepositoryTest {
     )
 
     @Test
+    fun emergencyHandling_isOnByDefaultWithTwoHours_andSurvivesARestart() {
+        assertTrue(repository.emergencyEnabled.value)
+        assertEquals(120, repository.emergencyResumeMinutes.value)
+        assertFalse(repository.emergencyPaused)
+
+        repository.setEmergencyEnabled(false)
+        repository.setEmergencyResumeMinutes(45)
+        repository.setEmergencyPause(resumeAtMs = 9_000_000L, restoreTimerAtMs = 8_000_000L)
+
+        val reloaded = GhostStateRepository(store) { now }
+        assertFalse(reloaded.emergencyEnabled.value)
+        assertEquals(45, reloaded.emergencyResumeMinutes.value)
+        assertTrue(reloaded.emergencyPaused)
+        assertEquals(9_000_000L, reloaded.emergencyResumeAtMs.value)
+        assertEquals(8_000_000L, reloaded.emergencyRestoreTimerAtMs())
+
+        reloaded.clearEmergencyPause()
+        assertFalse(reloaded.emergencyPaused)
+        assertEquals(GhostStateRepository.NONE, reloaded.emergencyRestoreTimerAtMs())
+    }
+
+    @Test
     fun markOn_thenOff_recordsOneClosedSession() {
         repository.markOn(snapshot())
         now += 60_000L

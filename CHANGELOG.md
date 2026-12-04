@@ -6,6 +6,13 @@ Russian release notes for every version are published on the [Releases](https://
 
 ## [Unreleased]
 
+### Added
+
+- **Emergency calls always connect.** When an emergency number is dialled while Ghost Mode is on, the mode switches
+  off so the call connects, then comes back 2 hours after the call ends (changeable in Settings) so the emergency
+  services can call back. On by default; turning it off asks for confirmation. Needs the Phone permission to see the
+  call. Not yet verified on a real device.
+
 ## [0.3.3] — 2026-12-02
 
 ### Added

@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ghostmode.app.emergency.EMERGENCY_PERMISSIONS
 import com.ghostmode.app.tile.GhostTileService
 import com.ghostmode.app.ui.AppHost
 import com.ghostmode.app.ui.GhostApp
@@ -32,6 +33,8 @@ class MainActivity : AppCompatActivity() {
         vm.setNotificationEnabled(granted)
     }
 
+    private val emergencyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(MIME_JSON)) { uri ->
         uri?.let(vm::exportPresets)
     }
@@ -45,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         val host = AppHost(
             onNotificationToggle = ::onNotificationToggle,
+            onEmergencyPermission = ::requestEmergencyPermissions,
             onAddTile = ::requestAddTile,
             onOpenUrl = { url -> startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
             onImport = { importLauncher.launch(arrayOf(MIME_JSON, "text/plain", "application/octet-stream")) },
@@ -57,7 +61,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // Shortcut intents are handled once; a recreated activity must not repeat the action.
-        if (savedInstanceState == null) handleShortcut(intent)
+        if (savedInstanceState == null) {
+            handleShortcut(intent)
+            if (vm.emergencyEnabled.value) requestEmergencyPermissions()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -89,6 +96,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         vm.setNotificationEnabled(enabled)
+    }
+
+    /** Phone permissions that let the app see an emergency call being placed (asks only for what is missing). */
+    private fun requestEmergencyPermissions() {
+        val missing = EMERGENCY_PERMISSIONS.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) emergencyPermissions.launch(missing.toTypedArray())
     }
 
     private fun requestAddTile() {

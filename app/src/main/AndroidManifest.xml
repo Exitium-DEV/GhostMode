@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Diagnostics: check that mobile data is really up. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Emergency calls: see that a call starts and ends, so Ghost Mode can step aside for it. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.PROCESS_OUTGOING_CALLS" />
     <!-- Optional update check against GitHub Releases (off by default). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -76,6 +79,16 @@
         <receiver
             android:name=".service.NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Emergency call detection and the alarm that ends the pause. -->
+        <receiver
+            android:name=".emergency.EmergencyCallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+                <action android:name="android.intent.action.NEW_OUTGOING_CALL" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".service.TimerReceiver"
