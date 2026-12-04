@@ -345,4 +345,8 @@
     <string name="emergency_off_text">Ghost Mode 可能导致紧急呼叫无法接通，紧急服务也无法回拨给您。除非确定不需要，否则请保持开启。</string>
     <string name="emergency_off_confirm">关闭</string>
     <string name="emergency_off_keep">保持开启</string>
+    <string name="emergency_rehearse">测试紧急呼叫时的关闭</string>
+    <string name="emergency_rehearse_summary">不会拨打电话。测量 Ghost Mode 在本机上让路的速度；耗时会写入命令日志。</string>
+    <string name="emergency_rehearse_text">Ghost Mode 会像紧急呼叫时一样关闭，随后按常规方式重新开启。不会拨打电话。在重新开启之前，别人可以打通你的电话。这与你自己关闭再开启相同：如果之前需要重启手机才能让 Ghost Mode 完全生效，那么之后也需要再次重启。命令日志中可以看到每一步的耗时。</string>
+    <string name="emergency_rehearse_confirm">开始测试</string>
 </resources>

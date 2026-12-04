@@ -13,6 +13,16 @@ Russian release notes for every version are published on the [Releases](https://
   services can call back. On by default; turning it off asks for confirmation. Needs the Phone permission to see the
   call. An emergency call is recognised only by its number, with the same test Android's Telecom uses, so no other
   call can trigger it. Not yet verified on a real device.
+- **Faster, call-safe switch-off for emergency calls.** Android places an emergency call before any app hears about
+  it, so the switch-off now races the call: the network-type restore (which lets the phone fall back to 2G/3G) runs
+  first and in parallel with the IMS restore, all in one shell call; a turn-on that happens to be running is stopped
+  at once; and the app keeps trying for as long as the call lasts (up to 3 minutes) instead of giving up after
+  30 seconds. Airplane-mode toggles (Android 9–11 preset) would cut the call, so they now wait until it ends. While a
+  call is going on after an emergency call nothing turns Ghost Mode back on, and schedules and automation wait for
+  the call-back window to end. The command log shows how many milliseconds each step took after the call was reported
+  and whether the app had to be started for it. Settings → Emergency calls → **Test the emergency switch-off** runs
+  the same switch-off without any call and turns Ghost Mode straight back on, to measure it on your phone. Whether the
+  very first emergency call connects on every phone and network can't be verified without a real emergency call.
 
 ## [0.3.3] — 2026-12-02
 

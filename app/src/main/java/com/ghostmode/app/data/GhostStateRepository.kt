@@ -330,6 +330,19 @@ class GhostStateRepository(
         }
     }
 
+    /**
+     * Restore commands an emergency switch-off left until the call is over (they would cycle the
+     * radio). Kept on disk so they still run if the app is restarted in between.
+     */
+    fun emergencyAfterCallCommands(): List<String> =
+        store.getString(KEY_EMERGENCY_AFTER_CALL)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+
+    fun setEmergencyAfterCallCommands(commands: List<String>) {
+        store.edit {
+            if (commands.isEmpty()) remove(KEY_EMERGENCY_AFTER_CALL) else putString(KEY_EMERGENCY_AFTER_CALL, commands.joinToString("\n"))
+        }
+    }
+
     // --- Command log (in memory only) -------------------------------------------------------
 
     fun appendLog(entry: CommandLogEntry) {
@@ -428,6 +441,7 @@ class GhostStateRepository(
         private const val KEY_EMERGENCY_RESUME_MINUTES = "emergency_resume_minutes"
         private const val KEY_EMERGENCY_RESUME_AT = "emergency_resume_at"
         private const val KEY_EMERGENCY_RESTORE_TIMER_AT = "emergency_restore_timer_at"
+        private const val KEY_EMERGENCY_AFTER_CALL = "emergency_after_call"
         const val DEFAULT_EMERGENCY_RESUME_MINUTES = 120
         private const val KEY_UPDATE_CHECK_ENABLED = "update_check_enabled"
         private const val KEY_APPLIED_SNAPSHOT = "applied_snapshot"

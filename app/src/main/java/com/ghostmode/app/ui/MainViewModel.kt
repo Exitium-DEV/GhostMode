@@ -171,12 +171,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reapply() = launchAction { actions.reapply() }
 
+    /** Emergency switch-off without a call, timings to the command log, then back on. */
+    fun rehearseEmergency() =
+        launchAction(endsOn = true) { actions.rehearseEmergency() ?: TurnOutcome.Failure(FailureReason.BUSY) }
+
     /**
      * Shell sequences run in the process-wide scope: leaving the screen must never cut a
      * sequence in half. Only the resulting message is tied to the ViewModel.
      */
-    private fun launchAction(block: suspend () -> TurnOutcome) {
-        val wasOn = isOn.value
+    private fun launchAction(endsOn: Boolean = false, block: suspend () -> TurnOutcome) {
+        // An action that ends with a turn-on (the emergency rehearsal) reports like one, so a
+        // "restart needed" or "IMS still active" warning is not lost.
+        val wasOn = if (endsOn) false else isOn.value
         val result = graph.scope.async { block() }
         viewModelScope.launch {
             messageFor(result.await(), wasOn)?.let { messageChannel.send(it) }

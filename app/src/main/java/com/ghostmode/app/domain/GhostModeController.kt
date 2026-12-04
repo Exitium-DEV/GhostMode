@@ -45,6 +45,17 @@ sealed interface TurnOutcome {
 
 enum class FailureReason { BUSY, NOT_READY, NO_PRESET, ALL_COMMANDS_FAILED }
 
+/**
+ * What [GhostModeController.turnOffForEmergency] did. [afterCall] are the commands left until the call
+ * is over; [shellReadyMs] and [doneMs] count from the moment the call was reported.
+ */
+data class EmergencyRestoreResult(
+    val outcome: TurnOutcome,
+    val afterCall: List<String> = emptyList(),
+    val shellReadyMs: Long? = null,
+    val doneMs: Long? = null
+)
+
 data class SlotDiagnostics(
     val slot: Int,
     val networkMask: String?,
@@ -85,6 +96,9 @@ class GhostModeController(
     private val mutex = Mutex()
     private val busyFlow = MutableStateFlow(false)
 
+    /** Set while an emergency call is being placed: a running turn-on stops before its next command. */
+    @Volatile private var emergencyStop = false
+
     val isBusy: StateFlow<Boolean> = busyFlow.asStateFlow()
 
     suspend fun turnOn(): TurnOutcome = exclusive { applyOn() }
@@ -93,6 +107,66 @@ class GhostModeController(
     suspend fun reapply(): TurnOutcome = exclusive { applyOn() }
 
     suspend fun turnOff(): TurnOutcome = exclusive { applyOff() }
+
+    /**
+     * An emergency call is being placed: a turn-on or re-apply that is running right now stops before
+     * its next command and releases the lock, so [turnOffForEmergency] can go ahead. Stays in force
+     * until [endEmergencyStop].
+     */
+    fun beginEmergencyStop() {
+        emergencyStop = true
+    }
+
+    fun endEmergencyStop() {
+        emergencyStop = false
+    }
+
+    /**
+     * The OFF sequence, built for an emergency call that is already being attempted (see
+     * [EmergencyRestorePlan]): network-type commands first and in parallel with the rest, all in one
+     * shell invocation, and anything that cycles the radio left for [runAfterCall]. Restores exactly
+     * what [turnOff] restores. `null` when the mode is already off.
+     *
+     * [reportedAtMs] is when the call was reported, so the log shows how long each stage took after it.
+     */
+    suspend fun turnOffForEmergency(reportedAtMs: Long = clock()): EmergencyRestoreResult? {
+        if (!mutex.tryLock()) return EmergencyRestoreResult(TurnOutcome.Failure(FailureReason.BUSY))
+        busyFlow.value = true
+        try {
+            if (!state.isOn.value) return null
+            if (!shell.awaitReady(readyTimeoutMs)) {
+                return EmergencyRestoreResult(TurnOutcome.Failure(FailureReason.NOT_READY))
+            }
+            val readyAtMs = clock()
+            val snapshot = state.appliedSnapshot.value
+                ?: legacySnapshot()
+                ?: return EmergencyRestoreResult(TurnOutcome.Failure(FailureReason.NO_PRESET))
+            checkRebootWhileUnbound()
+            val plan = EmergencyRestorePlan.of(restoreCommands(snapshot))
+            val timed = executeBatch(listOf(plan.networkCommands, plan.otherCommands))
+            val results = timed.map { it.first }
+            val changed = results.any { it.isSuccess }
+            if (changed) {
+                state.markOff()
+                state.setImsUnboundAtBoot(AppliedSnapshot.BOOT_COUNT_UNKNOWN)
+            }
+            val doneAtMs = clock()
+            logNote(
+                NOTE_EMERGENCY_RESTORE_COMMAND,
+                emergencyTimingNote(reportedAtMs, readyAtMs, doneAtMs, timed, plan.afterCall)
+            )
+            return EmergencyRestoreResult(outcomeOf(results, changed), plan.afterCall, readyAtMs - reportedAtMs, doneAtMs - reportedAtMs)
+        } finally {
+            busyFlow.value = false
+            mutex.unlock()
+        }
+    }
+
+    /** Runs the commands an emergency restore left until the call was over (airplane mode toggles). */
+    suspend fun runAfterCall(commands: List<String>): TurnOutcome = exclusive {
+        val results = commands.map { execute(it) }
+        outcomeOf(results, results.any { it.isSuccess })
+    }
 
     suspend fun toggle(): TurnOutcome = if (state.isOn.value) turnOff() else turnOn()
 
@@ -210,8 +284,13 @@ class GhostModeController(
         val targetedPackages = mutableSetOf<String>()
         val disabledPackages = mutableSetOf<String>()
         var anyPackageDisabled = false
-        val results = commands.map { command ->
-            execute(command).also { result ->
+        val results = mutableListOf<CommandResult>()
+        for (command in commands) {
+            if (emergencyStop) {
+                logNote(command, NOTE_STOPPED_FOR_EMERGENCY)
+                break
+            }
+            results += execute(command).also { result ->
                 val pkg = PM_DISABLE.matchEntire(command)?.groupValues?.get(1) ?: return@also
                 targetedPackages += pkg
                 val nowDisabled = result.isSuccess && result.stdout.contains(DISABLED_STATE_MARKER)
@@ -222,7 +301,7 @@ class GhostModeController(
                 if (nowDisabled && pkg !in alreadyDisabled) disabledByUs += pkg
             }
         }
-        val imsStillActive = targetedPackages.isNotEmpty() && !anyPackageDisabled
+        val imsStillActive = targetedPackages.isNotEmpty() && !anyPackageDisabled && !emergencyStop
         if (imsStillActive) logNote(targetedPackages.joinToString(), NOTE_IMS_NOT_DISABLED)
         // Save the snapshot before the VoLTE check below waits: if the app dies or the phone reboots
         // in between, the mode must still show as on and turn off cleanly (#7).
@@ -240,10 +319,10 @@ class GhostModeController(
                 )
             )
         }
-        var volteForcedOn = isVolteForcedOn(commands)
+        var volteForcedOn = !emergencyStop && isVolteForcedOn(commands)
         // Unbinding comes first, every time: it is what made 0.2.6 work on an S22 Ultra (#21).
         var unbound = false
-        if (volteForcedOn && unbindCarrierImsService(slots)) {
+        if (volteForcedOn && !emergencyStop && unbindCarrierImsService(slots)) {
             volteForcedOn = false
             unbound = true
         }
@@ -340,7 +419,14 @@ class GhostModeController(
         val switches = commands.mapNotNull { SETTINGS_PUT.matchEntire(it) }
             .filter { it.groupValues[2].startsWith(BuiltInPresets.SAMSUNG_VOLTE_SWITCH) }
         if (switches.isEmpty()) return false
-        delay(volteSettleMs)
+        // In small steps, so an emergency call does not have to wait for the whole settle time.
+        var waitedMs = 0L
+        while (waitedMs < volteSettleMs && !emergencyStop) {
+            val step = minOf(SETTLE_STEP_MS, volteSettleMs - waitedMs)
+            delay(step)
+            waitedMs += step
+        }
+        if (emergencyStop) return false
         val forced = switches.any { match ->
             val (namespace, key, expected) = match.destructured
             val result = execute("settings get $namespace $key")
@@ -437,20 +523,67 @@ class GhostModeController(
 
         // Before the override is cleared below, or a reboot caused by the unbinding goes unnoticed.
         checkRebootWhileUnbound()
-        val restoreCommands = expandSlots(snapshot.offCommands, snapshot.slots)
-        val reEnables = snapshot.disabledPackages
-            .filter { pkg -> restoreCommands.none { PM_ENABLE.matchEntire(it)?.groupValues?.get(1) == pkg } }
-            .map { pkg -> "pm enable $pkg" }
-
-        val results = (reEnables + restoreCommands).map { command ->
-            execute(resolveRestoreCommand(command, snapshot))
-        }
+        val results = restoreCommands(snapshot).map { command -> execute(command) }
         val changed = results.any { it.isSuccess }
         if (changed) {
             state.markOff()
             state.setImsUnboundAtBoot(AppliedSnapshot.BOOT_COUNT_UNKNOWN)
         }
         return outcomeOf(results, changed)
+    }
+
+    /** Everything OFF runs, in order, with placeholders and captured originals filled in. */
+    private fun restoreCommands(snapshot: AppliedSnapshot): List<String> {
+        val restoreCommands = expandSlots(snapshot.offCommands, snapshot.slots)
+        val reEnables = snapshot.disabledPackages
+            .filter { pkg -> restoreCommands.none { PM_ENABLE.matchEntire(it)?.groupValues?.get(1) == pkg } }
+            .map { pkg -> "pm enable $pkg" }
+        return (reEnables + restoreCommands).map { command -> resolveRestoreCommand(command, snapshot) }
+    }
+
+    /**
+     * Runs [chains] side by side in one shell invocation ([ShellBatch]) and logs each command like
+     * [execute] does. A command that did not report back (the shell died, the script timed out, the
+     * backend answered with an error) is run again on its own, so nothing is skipped.
+     * Returns each command's result with its own duration, in chain order.
+     */
+    private suspend fun executeBatch(chains: List<List<String>>): List<Pair<CommandResult, Long?>> {
+        val commands = chains.flatten()
+        if (commands.isEmpty()) return emptyList()
+        val batch = try {
+            ShellBatch.parse(shell.execute(ShellBatch.script(chains)).stdout)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyMap()
+        }
+        return commands.mapIndexed { index, command ->
+            val item = batch[index]
+            if (item == null) {
+                execute(command) to null
+            } else {
+                val result = CommandResult(command, item.output, "", item.exitCode)
+                state.appendLog(CommandLogEntry(clock(), command, item.output, "", item.exitCode))
+                result to item.durationMs
+            }
+        }
+    }
+
+    private fun emergencyTimingNote(
+        reportedAtMs: Long,
+        readyAtMs: Long,
+        doneAtMs: Long,
+        timed: List<Pair<CommandResult, Long?>>,
+        afterCall: List<String>
+    ): String = buildString {
+        append("Shell ready ${readyAtMs - reportedAtMs} ms and all ${timed.size} commands done ")
+        append("${doneAtMs - reportedAtMs} ms after the call was reported.")
+        if (timed.isNotEmpty()) {
+            append(" Per command: ")
+            append(timed.joinToString("; ") { (result, ms) -> "${result.command} = ${ms?.let { "$it ms" } ?: "run separately"}" })
+            append('.')
+        }
+        if (afterCall.isNotEmpty()) append(" Left until the call ends: ${afterCall.joinToString("; ")}.")
     }
 
     /**
@@ -562,6 +695,7 @@ class GhostModeController(
     companion object {
         const val DEFAULT_READY_TIMEOUT_MS = 6_000L
         const val DEFAULT_VOLTE_SETTLE_MS = 3_000L
+        private const val SETTLE_STEP_MS = 100L
         const val EXIT_NOTE = -2
 
         const val NOTE_MASK_FALLBACK =
@@ -583,6 +717,9 @@ class GhostModeController(
         const val NOTE_USER_RESTARTED =
             "You said you restarted the phone yourself, so Ghost Mode keeps unbinding the IMS service when the carrier forces VoLTE."
         const val RESTART_COMMAND = "svc power reboot"
+        const val NOTE_EMERGENCY_RESTORE_COMMAND = "emergency restore"
+        const val NOTE_STOPPED_FOR_EMERGENCY =
+            "Not run: an emergency call is being placed, so Ghost Mode stopped turning on and steps aside instead."
         const val NOTE_IMS_NOT_DISABLED =
             "None of these IMS packages could be disabled — calls over VoLTE / VoWiFi may still come through."
 

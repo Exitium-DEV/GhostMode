@@ -46,9 +46,9 @@ class AutomationReceiver : BroadcastReceiver() {
         graph.actions.launch {
             try {
                 when (action) {
-                    ACTION_TURN_ON -> turnOnUntil(offAtMs)
+                    ACTION_TURN_ON -> turnOnUntil(offAtMs, automatic = true)
                     ACTION_TURN_OFF -> turnOff()
-                    ACTION_TOGGLE -> if (state.isOn.value) turnOff() else turnOnUntil(offAtMs)
+                    ACTION_TOGGLE -> if (state.isOn.value) turnOff() else turnOnUntil(offAtMs, automatic = true)
                 }
             } catch (error: Exception) {
                 Log.e(TAG, "Handling $action failed", error)

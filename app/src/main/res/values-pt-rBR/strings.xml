@@ -349,4 +349,8 @@
     <string name="emergency_off_text">O Ghost Mode pode impedir que uma chamada de emergência complete, e os serviços de emergência não poderão ligar de volta. Deixe ativado, a menos que tenha certeza de que não precisa.</string>
     <string name="emergency_off_confirm">Desativar</string>
     <string name="emergency_off_keep">Manter ativado</string>
+    <string name="emergency_rehearse">Testar o desligamento para chamadas de emergência</string>
+    <string name="emergency_rehearse_summary">Nenhuma chamada é feita. Mede a rapidez com que o Ghost Mode sai do caminho neste celular; os tempos vão para o registro de comandos.</string>
+    <string name="emergency_rehearse_text">O Ghost Mode é desligado exatamente como seria numa chamada de emergência e depois ligado de novo da forma habitual. Nenhuma chamada é feita. Até ele voltar a ligar, as chamadas podem chegar até você. É o mesmo que desligá-lo e ligá-lo você mesmo: se o celular precisou ser reiniciado para o Ghost Mode funcionar por completo, vai precisar de novo. O registro de comandos mostra quanto tempo cada etapa levou.</string>
+    <string name="emergency_rehearse_confirm">Testar</string>
 </resources>

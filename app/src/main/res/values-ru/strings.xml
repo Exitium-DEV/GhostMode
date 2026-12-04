@@ -351,4 +351,8 @@
     <string name="emergency_off_text">Ghost Mode может помешать экстренному вызову пройти, а экстренные службы не смогут вам перезвонить. Оставьте включённым, если не уверены, что это не нужно.</string>
     <string name="emergency_off_confirm">Отключить</string>
     <string name="emergency_off_keep">Оставить</string>
+    <string name="emergency_rehearse">Проверить отключение для экстренного вызова</string>
+    <string name="emergency_rehearse_summary">Звонок не совершается. Измеряет, как быстро Ghost Mode уступает дорогу на этом телефоне; время записывается в журнал команд.</string>
+    <string name="emergency_rehearse_text">Ghost Mode отключится точно так же, как при экстренном вызове, а затем включится обычным способом. Звонок не совершается. Пока режим не включится снова, вам смогут дозвониться. Это то же самое, что выключить и включить режим самому: если для полной работы Ghost Mode телефону нужна была перезагрузка, она понадобится снова. Сколько занял каждый шаг, видно в журнале команд.</string>
+    <string name="emergency_rehearse_confirm">Проверить</string>
 </resources>

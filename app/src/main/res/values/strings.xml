@@ -354,4 +354,8 @@
     <string name="emergency_off_text">Ghost Mode may stop an emergency call from connecting, and the emergency services will not be able to call you back. Keep this on unless you are sure you do not need it.</string>
     <string name="emergency_off_confirm">Turn off</string>
     <string name="emergency_off_keep">Keep on</string>
+    <string name="emergency_rehearse">Test the emergency switch-off</string>
+    <string name="emergency_rehearse_summary">No call is made. Measures how fast Ghost Mode steps aside on this phone; the timings go to the command log.</string>
+    <string name="emergency_rehearse_text">Ghost Mode switches off exactly as it would for an emergency call, then turns on again the usual way. No call is made. Until it is back on, calls can reach you. It is the same as switching it off and on yourself: if your phone needed a restart for Ghost Mode to take full effect, it will need one again. The command log shows how long each step took.</string>
+    <string name="emergency_rehearse_confirm">Run test</string>
 </resources>

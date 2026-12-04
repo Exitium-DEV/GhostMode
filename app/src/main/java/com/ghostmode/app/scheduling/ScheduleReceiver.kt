@@ -51,12 +51,12 @@ class ScheduleReceiver : BroadcastReceiver() {
         val isOn = state.isOn.value
         if (boundaryMs != null) {
             when (ScheduleWindow.boundaryAction(boundaryMs, entries, isOn)) {
-                ScheduleWindow.BoundaryAction.TURN_ON -> turnOn()
+                ScheduleWindow.BoundaryAction.TURN_ON -> turnOn(automatic = true)
                 ScheduleWindow.BoundaryAction.TURN_OFF -> turnOff()
                 ScheduleWindow.BoundaryAction.NONE -> Unit
             }
         } else if (!isOn && !state.emergencyPaused && ScheduleWindow.isActive(System.currentTimeMillis(), entries)) {
-            turnOn()
+            turnOn(automatic = true)
         }
     }
 

@@ -90,6 +90,7 @@ fun SettingsScreen(
     val schedules by vm.schedules.collectAsStateWithLifecycle()
     val emergencyEnabled by vm.emergencyEnabled.collectAsStateWithLifecycle()
     val emergencyResumeMinutes by vm.emergencyResumeMinutes.collectAsStateWithLifecycle()
+    val isOn by vm.isOn.collectAsStateWithLifecycle()
     val emergencyPermitted = EMERGENCY_PERMISSIONS.all {
         androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
@@ -187,6 +188,15 @@ fun SettingsScreen(
                     summary = Format.duration(context, emergencyResumeMinutes * 60_000L),
                     onClick = { dialog = DIALOG_EMERGENCY_RESUME }
                 )
+                if (isOn) {
+                    Divider()
+                    SettingsRow(
+                        icon = Icons.Outlined.Troubleshoot,
+                        title = stringResource(R.string.emergency_rehearse),
+                        summary = stringResource(R.string.emergency_rehearse_summary),
+                        onClick = { dialog = DIALOG_EMERGENCY_REHEARSE }
+                    )
+                }
             }
         }
 
@@ -329,6 +339,18 @@ fun SettingsScreen(
             },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.emergency_off_keep)) } }
         )
+        DIALOG_EMERGENCY_REHEARSE -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.emergency_rehearse)) },
+            text = { Text(stringResource(R.string.emergency_rehearse_text), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.rehearseEmergency()
+                    dialog = null
+                }) { Text(stringResource(R.string.emergency_rehearse_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } }
+        )
         DIALOG_EMERGENCY_RESUME -> ChoiceDialog(
             title = stringResource(R.string.settings_emergency_resume),
             options = EMERGENCY_RESUME_CHOICES.let { choices ->
@@ -446,4 +468,5 @@ private const val DIALOG_THEME = "theme"
 private const val DIALOG_LANGUAGE = "language"
 private const val DIALOG_EMERGENCY_OFF = "emergency_off"
 private const val DIALOG_EMERGENCY_RESUME = "emergency_resume"
+private const val DIALOG_EMERGENCY_REHEARSE = "emergency_rehearse"
 private val EMERGENCY_RESUME_CHOICES = listOf(30, 60, 120, 240, 480, 1440)
